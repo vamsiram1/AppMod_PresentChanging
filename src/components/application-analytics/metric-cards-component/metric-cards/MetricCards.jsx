@@ -3,11 +3,19 @@ import styles from "../metric-cards/MetricCards.module.css";
 import {
   useGetMetricsForAdmin,
   useGetMetricsForEmployee,
+  useGetAnalyticsForZone,
+  useGetAnalyticsForCampus,
 } from "../../../../queries/application-analytics/analytics";
+import { useSelectedEntity } from "../../../../contexts/SelectedEntityContext";
 
 const MetricCards = () => {
   const [userCategory, setUserCategory] = useState(null);
   const [empId, setEmpId] = useState(null);
+  
+  const { selectedEntity } = useSelectedEntity();
+  
+  console.log("=== METRIC CARDS DEBUG ===");
+  console.log("Selected Entity in MetricCards:", selectedEntity);
 
   // ✅ Load category & empId from localStorage
   useEffect(() => {
@@ -30,11 +38,38 @@ const MetricCards = () => {
   const employeeMetricsQuery = useGetMetricsForEmployee(empId, {
     enabled: !!empId && !!userCategory && !isAdmin,
   });
+  
+  // ✅ Fetch analytics for selected zone/dgm/campus
+  const selectedZoneQuery = useGetAnalyticsForZone(selectedEntity.id, {
+    enabled: !!selectedEntity.id && selectedEntity.type === "zone",
+  });
+  
+  const selectedCampusQuery = useGetAnalyticsForCampus(selectedEntity.id, {
+    enabled: !!selectedEntity.id && selectedEntity.type === "campus",
+  });
 
   // ✅ Choose which data to use
-  const { data: metricsResponse, isLoading, error } = isAdmin
-    ? adminMetricsQuery
-    : employeeMetricsQuery;
+  let metricsResponse, isLoading, error;
+  
+  console.log("=== CHOOSING METRICS DATA ===");
+  console.log("Selected entity ID:", selectedEntity.id);
+  console.log("Selected entity type:", selectedEntity.type);
+  
+  // If entity is selected, use its data; otherwise use default data
+  if (selectedEntity.id) {
+    const selectedQuery = selectedEntity.type === "zone" 
+      ? selectedZoneQuery 
+      : selectedCampusQuery;
+    ({ data: metricsResponse, isLoading, error } = selectedQuery);
+    console.log("Using Selected Entity Metrics for:", selectedEntity.name);
+    console.log("Selected query data:", selectedQuery.data);
+    console.log("Is loading:", selectedQuery.isLoading);
+  } else {
+    ({ data: metricsResponse, isLoading, error } = isAdmin
+      ? adminMetricsQuery
+      : employeeMetricsQuery);
+    console.log("Using Default Metrics (Admin:", isAdmin, ")");
+  }
 
   console.log("User Category:", userCategory);
   console.log("Is Admin:", isAdmin);
@@ -52,9 +87,21 @@ const MetricCards = () => {
   // ✅ Transform API response to cards format
   // Admin API returns: { metricCards: [...], graphData: {...} }
   // Employee API returns: { metricsData: { metrics: [...] }, graphData: {...} }
+  // Selected Entity API returns: { metricsData: { metrics: [...] }, graphData: {...} }
   let cards = [];
   
-  if (isAdmin) {
+  if (selectedEntity.id) {
+    // Selected entity response structure (similar to employee)
+    console.log("Using Selected Entity - metricsData:", metricsResponse?.metricsData);
+    const metricsData = metricsResponse?.metricsData;
+    if (metricsData && metricsData.metrics) {
+      cards = metricsData.metrics.map((metric) => ({
+        title: metric.title || "N/A",
+        value: metric.currentValue || 0,
+        percentage: metric.percentageChange || 0,
+      }));
+    }
+  } else if (isAdmin) {
     // Admin response structure
     console.log("Using Admin API - metricCards:", metricsResponse?.metricCards);
     cards = metricsResponse?.metricCards || [];

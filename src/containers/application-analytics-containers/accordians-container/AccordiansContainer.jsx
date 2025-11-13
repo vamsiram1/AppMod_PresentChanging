@@ -152,12 +152,20 @@ import { usePermission } from "../../../hooks/usePermission ";
 import {
   useGetGraphDataForAdmin,
   useGetGraphDataForEmployee,
+  useGetAnalyticsForZone,
+  useGetAnalyticsForCampus,
 } from "../../../queries/application-analytics/analytics";
+import { useSelectedEntity } from "../../../contexts/SelectedEntityContext";
 
 const AccordiansContainer = () => {
   const { canView: canViewZone } = usePermission("DISTRIBUTE_ZONE");
   const { canView: canViewDGM } = usePermission("DISTRIBUTE_DGM");
   const { canView: canViewCampus } = usePermission("DISTRIBUTE_CAMPUS");
+  
+  const { selectedEntity } = useSelectedEntity();
+  
+  console.log("=== ACCORDIANS CONTAINER DEBUG ===");
+  console.log("Selected Entity in Accordians:", selectedEntity);
 
   const [userCategory, setUserCategory] = useState(null);
   const [empId, setEmpId] = useState(null);
@@ -183,6 +191,31 @@ const AccordiansContainer = () => {
 
   const employeeGraphQuery = useGetGraphDataForEmployee(empId, {
     enabled: !!empId && !!userCategory && !isAdmin,
+  });
+  
+  // ✅ Fetch analytics for selected zone/dgm/campus
+  const selectedZoneQuery = useGetAnalyticsForZone(selectedEntity.id, {
+    enabled: !!selectedEntity.id && selectedEntity.type === "zone",
+  });
+  
+  const selectedCampusQuery = useGetAnalyticsForCampus(selectedEntity.id, {
+    enabled: !!selectedEntity.id && selectedEntity.type === "campus",
+  });
+  
+  console.log("=== QUERY STATUS ===");
+  console.log("Zone query enabled:", !!selectedEntity.id && selectedEntity.type === "zone");
+  console.log("Campus query enabled:", !!selectedEntity.id && selectedEntity.type === "campus");
+  console.log("Zone query status:", { 
+    isLoading: selectedZoneQuery.isLoading, 
+    isFetching: selectedZoneQuery.isFetching,
+    data: selectedZoneQuery.data,
+    error: selectedZoneQuery.error 
+  });
+  console.log("Campus query status:", { 
+    isLoading: selectedCampusQuery.isLoading, 
+    isFetching: selectedCampusQuery.isFetching,
+    data: selectedCampusQuery.data,
+    error: selectedCampusQuery.error 
   });
 
   // ✅ Choose which data to use
@@ -334,10 +367,89 @@ const AccordiansContainer = () => {
     return accordions;
   }, [rawGraphData, canViewZone, canViewDGM, canViewCampus, isAdmin, userRole]);
 
+  // ✅ Create accordion for selected zone/dgm/campus
+  const selectedEntityAccordion = useMemo(() => {
+    console.log("=== BUILDING SELECTED ENTITY ACCORDION ===");
+    console.log("Selected Entity:", selectedEntity);
+    
+    if (!selectedEntity.id || !selectedEntity.name) {
+      console.log("No entity selected or missing data");
+      return null;
+    }
+
+    // Choose which query data to use based on entity type
+    const selectedData = selectedEntity.type === "zone" 
+      ? selectedZoneQuery.data 
+      : selectedCampusQuery.data;
+
+    console.log("Selected entity type:", selectedEntity.type);
+    console.log("Zone query data:", selectedZoneQuery.data);
+    console.log("Campus query data:", selectedCampusQuery.data);
+    console.log("Chosen data:", selectedData);
+
+    if (!selectedData || !selectedData.graphData) {
+      console.log("No selected entity data available or no graphData");
+      return null;
+    }
+
+    console.log("=== SELECTED ENTITY DEBUG ===");
+    console.log("Selected Entity:", selectedEntity);
+    console.log("Selected Entity Data:", selectedData);
+
+    const selectedGraphData = selectedData.graphData;
+    const barData = selectedGraphData.graphBarData || selectedGraphData.yearlyData;
+
+    if (!barData || barData.length === 0) {
+      console.log("No bar data for selected entity");
+      return null;
+    }
+
+    // Get the latest year's percentages
+    const latestYear = barData[barData.length - 1];
+    const issuedPercent = latestYear?.totalAppPercent || latestYear?.issuedPercent || 0;
+    const soldPercent = latestYear?.soldPercent || 0;
+
+    // Transform bar data
+    const transformedBarData = barData.map((item) => ({
+      year: item.year,
+      issued: item.totalAppPercent || item.issuedPercent || 0,
+      sold: item.soldPercent || 0,
+      issuedCount: item.totalAppCount || item.issuedCount || 0,
+      soldCount: item.soldCount || 0,
+    }));
+
+    console.log("✅ Creating accordion with title:", `${selectedEntity.name} wise graph`);
+
+    // Use the same label logic as default accordion
+    const issuedLabel = isAdmin ? "Issued" : "Total Applications";
+
+    return {
+      title: `${selectedEntity.name} wise graph`,
+      graphData: [
+        { label: issuedLabel, percent: issuedPercent },
+        { label: "Sold", percent: soldPercent },
+      ],
+      graphBarData: transformedBarData,
+    };
+  }, [selectedEntity, selectedZoneQuery.data, selectedCampusQuery.data, isAdmin]);
+
   const visibleAccordions = useMemo(() => {
-    // No need to filter - already filtered in accordianData creation
-    return accordianData;
-  }, [accordianData]);
+    // Start with default accordion(s)
+    const allAccordions = [...accordianData];
+    
+    console.log("=== VISIBLE ACCORDIONS DEBUG ===");
+    console.log("Default accordions:", accordianData);
+    console.log("Selected entity accordion:", selectedEntityAccordion);
+    
+    // Add selected entity accordion if available
+    if (selectedEntityAccordion) {
+      allAccordions.push(selectedEntityAccordion);
+      console.log("✅ Added selected entity accordion");
+    }
+    
+    console.log("Final visible accordions:", allAccordions);
+    return allAccordions;
+  }, [accordianData, selectedEntityAccordion]);
 
   const handleChange = (index) => (_event, isExpanded) => {
     setExpandedIndex(isExpanded ? index : null);

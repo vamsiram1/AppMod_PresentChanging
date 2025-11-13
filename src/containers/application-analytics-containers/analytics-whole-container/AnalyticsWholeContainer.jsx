@@ -4,6 +4,7 @@ import AnalyticsHeaderContainer from "../analytics-header-container/AnalyticsHea
 import ZoneRateContainer from "../zone-rate-container/ZoneRateContainer";
 import styles from "./AnalyticsWholeContainer.module.css";
 import { useInitialActiveTab } from "../../../hooks/useInitialActiveTab";
+import { SelectedEntityProvider } from "../../../contexts/SelectedEntityContext";
 
 import headerIon from "../../../assets/application-analytics/accordians_header.png";
 import MetricCards from "../../../components/application-analytics/metric-cards-component/metric-cards/MetricCards";
@@ -30,7 +31,7 @@ const AnalyticsWholeContainer = () => {
   };
 
   return (
-    <>
+    <SelectedEntityProvider>
       <div className={styles.analytics_section}>
         <AnalyticsHeaderContainer onTabChange={handleTabChange} activeTab={activeTab} />
         <MetricCards />
@@ -52,7 +53,7 @@ const AnalyticsWholeContainer = () => {
         </figure>
         </div>
       </div>
-    </>
+    </SelectedEntityProvider>
   );
 };
 

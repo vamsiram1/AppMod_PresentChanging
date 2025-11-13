@@ -9,11 +9,14 @@ import {
   useGetCampuesForZonalAccountant,
   useGetCampuesForDgmEmpId,
 } from "../../../../queries/application-analytics/analytics";
+import { useSelectedEntity } from "../../../../contexts/SelectedEntityContext";
 
 const ZoneNameDropdown = ({ activeTab }) => {
   const [selectedValue, setSelectedValue] = useState("");
   const [userCategory, setUserCategory] = useState(null);
   const [empId, setEmpId] = useState(null);
+  
+  const { selectEntity, clearSelection } = useSelectedEntity();
 
   // ✅ Load category & empId safely from localStorage
   useEffect(() => {
@@ -88,19 +91,60 @@ const ZoneNameDropdown = ({ activeTab }) => {
     return rawData.map((item) => item.name).filter(Boolean);
   }, [rawData]);
 
-  // ✅ Reset value when tab or data changes
+  // ✅ Reset dropdown value when tab changes (but DON'T clear the selected entity context)
   useEffect(() => {
-    if (!isLoading) setSelectedValue("");
+    if (!isLoading) {
+      setSelectedValue(""); // Only reset the dropdown display value
+      // DON'T call clearSelection() - user wants selection to persist until they select a new item
+    }
   }, [activeTab, isLoading]);
 
   const handleChange = (event) => {
     const newValue = event.target?.value || event;
     setSelectedValue(newValue);
+    
+    console.log("🎯🎯🎯 === DROPDOWN CLICKED AND CHANGED! ===");
+    console.log("=== DROPDOWN CHANGE DEBUG ===");
+    console.log("Selected value:", newValue);
+    console.log("Raw data available:", rawData);
+    console.log("Active tab:", activeTab);
+    
+    // ✅ Find the selected item's ID and pass to context
+    if (!rawData || rawData.length === 0) {
+      console.log("❌ No raw data available");
+      clearSelection();
+      return;
+    }
+    
+    const selectedItem = rawData.find((item) => item.name === newValue);
+    console.log("🔍 Found selected item:", selectedItem);
+    
+    if (selectedItem) {
+      const entityType = activeTab === "Zone" ? "zone" : "campus"; // DGM and Campus both use campus API
+      console.log(`✅ Calling selectEntity with:`, {
+        id: selectedItem.id,
+        name: selectedItem.name,
+        type: entityType
+      });
+      selectEntity(selectedItem.id, selectedItem.name, entityType);
+      console.log(`✅ Selected ${entityType}:`, selectedItem);
+    } else {
+      console.log("❌ No matching item found, clearing selection");
+      clearSelection();
+    }
   };
 
   const dropdownName = activeTab ? `${activeTab} Name` : "Select Category";
   const isDisabled =
     isLoading || isError || dropdownResults.length === 0;
+
+  // 🔥 Debug logs AFTER all variables are declared
+  console.log("🔥 DROPDOWN RENDER DEBUG 🔥");
+  console.log("Active Tab:", activeTab);
+  console.log("Raw Data:", rawData);
+  console.log("Dropdown Results:", dropdownResults);
+  console.log("Is Disabled:", isDisabled);
+  console.log("Is Loading:", isLoading);
 
   // 🧠 Prevent rendering until both category & empId are ready
   if (!userCategory || !empId) {

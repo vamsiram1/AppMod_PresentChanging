@@ -72,6 +72,25 @@ const getGraphDataForEmployee = async (empId) => {
 };
 
 // ----------------------
+// 📊 Analytics for Selected Zone/Campus/DGM
+// ----------------------
+const getAnalyticsForZone = async (zoneId) => {
+  console.log("🔵 API CALL: getAnalyticsForZone with zoneId:", zoneId);
+  if (!zoneId) return null;
+  const { data } = await axios.get(`http://localhost:8080/api/analytics/zone/${zoneId}`);
+  console.log("🔵 API RESPONSE: getAnalyticsForZone data:", data);
+  return data;
+};
+
+const getAnalyticsForCampus = async (campusId) => {
+  console.log("🟢 API CALL: getAnalyticsForCampus with campusId:", campusId);
+  if (!campusId) return null;
+  const { data } = await axios.get(`http://localhost:8080/api/analytics/campus/${campusId}`);
+  console.log("🟢 API RESPONSE: getAnalyticsForCampus data:", data);
+  return data;
+};
+
+// ----------------------
 // ⚙️ React Query Hooks (accept options)
 // ----------------------
 
@@ -151,5 +170,22 @@ export const useGetGraphDataForEmployee = (empId, options = {}) =>
     queryKey: ["Get Graph Data for Employee", empId],
     queryFn: () => getGraphDataForEmployee(empId),
     enabled: !!empId && (options.enabled ?? true),
+    ...options,
+  });
+
+// ✅ Analytics for Selected Zone/Campus/DGM
+export const useGetAnalyticsForZone = (zoneId, options = {}) =>
+  useQuery({
+    queryKey: ["Get Analytics for Zone", zoneId],
+    queryFn: () => getAnalyticsForZone(zoneId),
+    enabled: !!zoneId && (options.enabled ?? true),
+    ...options,
+  });
+
+export const useGetAnalyticsForCampus = (campusId, options = {}) =>
+  useQuery({
+    queryKey: ["Get Analytics for Campus", campusId],
+    queryFn: () => getAnalyticsForCampus(campusId),
+    enabled: !!campusId && (options.enabled ?? true),
     ...options,
   });
